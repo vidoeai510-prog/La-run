@@ -20,8 +20,15 @@ jobs:
           SDK=$(dirname "$(dirname "$(dirname "$(find / -name apksigner -path '*build-tools*' -not -path '/proc/*' 2>/dev/null | head -n1)")")")
           JAVA=$(dirname "$(dirname "$(readlink -f "$(which javac)")")")
           echo "SDK=$SDK JAVA=$JAVA"
-          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$SDK" "$JAVA" > ~/.config/godot/editor_settings-4.3.tres
+          SDKM=$(find / -name sdkmanager -type f -not -path '/proc/*' 2>/dev/null | head -n1)
+          echo "SDKM=$SDKM"
+          yes | "$SDKM" --sdk_root="$SDK" --licenses > /dev/null 2>&1 || true
+          "$SDKM" --sdk_root="$SDK" "platform-tools" "build-tools;34.0.0" "platforms;android-34" || true
+          ls "$SDK" "$SDK/build-tools" "$SDK/platforms" || true
+          java -version
           keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore "$GITHUB_WORKSPACE/debug.keystore" -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$SDK" "$JAVA" "$GITHUB_WORKSPACE" > ~/.config/godot/editor_settings-4.3.tres
+          cat ~/.config/godot/editor_settings-4.3.tres
       - name: Export presets
         run: |
           cat > export_presets.cfg <<EOF
@@ -55,7 +62,7 @@ jobs:
       - name: Build APK
         run: |
           godot --headless --import || true
-          godot --headless --export-debug "Android" "$GITHUB_WORKSPACE/build/la-run.apk"
+          godot --headless --verbose --export-debug "Android" "$GITHUB_WORKSPACE/build/la-run.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: la-run-apk
